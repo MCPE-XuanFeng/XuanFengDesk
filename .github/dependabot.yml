@@ -1,0 +1,12 @@
+version: 2
+updates:
+  # 本项目无 NuGet / npm 依赖，仅跟踪 GitHub Actions 自身版本
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: 'ci'
+    labels:
+      - dependencies
+      - ci

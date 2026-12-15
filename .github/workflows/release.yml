@@ -1,0 +1,115 @@
+name: release
+
+# 由手动触发或标签推送驱动的正式发布流程。
+# 与 build.yml 的区别：这里会额外把源码快照一起打包进 Release，方便存档。
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '要发布的标签（如 v1.0.0），留空则使用 v1.0.0-<时间戳>'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: 构建并发布
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 确定版本号
+        id: ver
+        shell: pwsh
+        run: |
+          if ('${{ github.ref_type }}' -eq 'tag') {
+            $tag = '${{ github.ref_name }}'
+          } elseif ('${{ github.event.inputs.tag }}') {
+            $tag = '${{ github.event.inputs.tag }}'
+          } else {
+            $tag = 'v1.0.0-' + (Get-Date -Format 'yyyyMMddHHmm')
+          }
+          Write-Host "版本 : $tag"
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: 编译
+        shell: pwsh
+        run: |
+          Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+          ./build.ps1 -Configuration Release
+          if ($LASTEXITCODE -ne 0) { throw "编译失败" }
+
+      - name: 自测
+        shell: pwsh
+        run: |
+          & (Join-Path $PWD 'build\XuanFengDesk.exe') --selftest | Out-Null
+          $code = $LASTEXITCODE
+          $log = Join-Path $PWD 'build\data\selftest.log'
+          if (Test-Path $log) { Get-Content $log -Encoding UTF8 | Write-Host }
+          if ($code -ne 0) { throw "自测失败，exit=$code" }
+
+      - name: 打包
+        shell: pwsh
+        run: |
+          $tag = '${{ steps.ver.outputs.tag }}'
+
+          # 二进制包
+          $bin = Join-Path $PWD "XuanFengDesk-$tag-win.zip"
+          New-Item -ItemType Directory -Force -Path 'stage' | Out-Null
+          Copy-Item 'build\XuanFengDesk.exe' 'stage' -Force
+          Copy-Item 'README.md' 'stage' -Force -ErrorAction SilentlyContinue
+          Copy-Item 'LICENSE'   'stage' -Force -ErrorAction SilentlyContinue
+          Compress-Archive -Path 'stage\*' -DestinationPath $bin -Force
+
+          # 源码包（排除构建产物，保留 .github）
+          $src = Join-Path $PWD "XuanFengDesk-$tag-src.zip"
+          $exclude = @('build', 'build_test', 'dist', 'stage', '.vs', 'obj', 'bin')
+          $tmp = Join-Path $PWD 'srcpack'
+          New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+          Get-ChildItem $PWD -Force | Where-Object { $exclude -notcontains $_.Name -and $_.Name -ne '.git' } |
+            ForEach-Object { Copy-Item $_.FullName $tmp -Recurse -Force }
+          Compress-Archive -Path (Join-Path $tmp '*') -DestinationPath $src -Force
+          Remove-Item $tmp -Recurse -Force
+
+          Write-Host ("二进制包 : {0:N0} KB" -f ((Get-Item $bin).Length / 1KB))
+          Write-Host ("源码包   : {0:N0} KB" -f ((Get-Item $src).Length / 1KB))
+
+      - name: 创建 Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: 玄风桌面版 ${{ steps.ver.outputs.tag }}
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+          body: |
+            ## 玄风桌面版 ${{ steps.ver.outputs.tag }}
+
+            XuanFeng 的 Windows 桌面重制版（Fluent Design）。
+
+            ### 说明
+            - 单文件 `XuanFengDesk.exe`，仅需系统自带 .NET Framework 4.x
+            - 无需安装 .NET SDK / NuGet / WebView2
+            - 绿色版，配置写在 exe 旁的 `data\`，整包可迁移
+
+            ### 快速开始
+            1. 运行 `XuanFengDesk.exe`
+            2. 左侧「我的服务器」→ **＋** → 导入开服包目录（含 `PocketMine-MP.phar`）
+            3. 点 **启动**，控制台可输入服务端命令
+
+            ### 产物
+            | 文件 | 说明 |
+            | --- | --- |
+            | `XuanFengDesk-${{ steps.ver.outputs.tag }}-win.zip` | 可直接运行的二进制包 |
+            | `XuanFengDesk-${{ steps.ver.outputs.tag }}-src.zip` | 完整源码（含 `.github/`） |
+          files: |
+            XuanFengDesk-${{ steps.ver.outputs.tag }}-win.zip
+            XuanFengDesk-${{ steps.ver.outputs.tag }}-src.zip
+          fail_on_unmatched_files: true

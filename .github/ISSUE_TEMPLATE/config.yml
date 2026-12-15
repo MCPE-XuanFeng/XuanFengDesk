@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 上游项目 XuanFeng
+    url: https://github.com/MCPE-XuanFeng/XuanFeng
+    about: Android 版本的问题请到上游仓库反馈
+  - name: PocketMine-MP 官方文档
+    url: https://pmmp.readthedocs.io/
+    about: 服务端本身的配置与插件问题

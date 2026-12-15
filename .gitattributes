@@ -1,0 +1,37 @@
+# 统一换行与编码，避免 Windows/Linux 协作时出现整文件 diff
+* text=auto
+
+# ---- 源码：C# 用 CRLF（csc 与 VS 都习惯）----
+*.cs      text eol=crlf diff=csharp
+*.csproj  text eol=crlf
+*.sln     text eol=crlf
+
+# ---- PowerShell：Windows PowerShell 5.1 需要 UTF-8 BOM 才能正确解析中文 ----
+*.ps1     text eol=crlf working-tree-encoding=UTF-8
+*.psm1    text eol=crlf working-tree-encoding=UTF-8
+
+# ---- CI 与配置：LF（GitHub Actions 解析器对 LF 更友好）----
+*.yml     text eol=lf
+*.yaml    text eol=lf
+.github/** text eol=lf
+
+# ---- 文档 ----
+*.md      text eol=lf
+*.txt     text eol=crlf
+LICENSE   text eol=lf
+
+# ---- 二进制（禁止换行转换与 diff）----
+*.ico     binary
+*.png     binary
+*.jpg     binary
+*.jpeg    binary
+*.gif     binary
+*.exe     binary
+*.dll     binary
+*.pdb     binary
+*.zip     binary
+*.phar    binary
+*.jar     binary
+
+# ---- 语言统计：把源码目录标为 C# ----
+src/*.cs  linguist-language=C#

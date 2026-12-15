@@ -1,0 +1,41 @@
+# ---- 构建产物 ----
+/build/
+/build_test/
+/dist/
+/stage/
+/srcpack/
+*.exe
+*.pdb
+*.zip
+!assets/*.ico
+
+# ---- 运行期数据（便携版会在 exe 旁创建 data\）----
+data/
+selftest.log
+e2e.log
+
+# ---- Visual Studio / MSBuild ----
+.vs/
+[Rr]elease/
+[Dd]ebug/
+[Oo]bj/
+[Bb]in/
+*.user
+*.suo
+*.userprefs
+*.cache
+*.log
+
+# ---- 测试样本（本地开服包，体积大且非本项目代码）----
+/samples/
+_testserver/
+_sfpkg/
+*.phar
+*.jar
+
+# ---- 系统 ----
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store
