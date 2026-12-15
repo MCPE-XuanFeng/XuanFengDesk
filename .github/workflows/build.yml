@@ -75,7 +75,7 @@ jobs:
 
       - name: 上传测试日志
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: selftest-log
           path: build/data/selftest.log
@@ -96,7 +96,7 @@ jobs:
           Write-Host ("发布包 : {0:N0} KB" -f ((Get-Item $zip).Length / 1KB))
 
       - name: 上传构建产物
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: XuanFengDesk-Windows
           path: |
