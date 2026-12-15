@@ -1,0 +1,56 @@
+name: pages
+
+# 官网部署：docs/ 目录作为静态站发布到 GitHub Pages
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - 'docs/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# 同一时间只保留一个部署，取消排队中的旧任务
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: 整理静态资源
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 校验站点文件
+        run: |
+          set -e
+          test -f docs/index.html      || { echo "缺少 docs/index.html"; exit 1; }
+          test -f docs/assets/style.css || { echo "缺少 docs/assets/style.css"; exit 1; }
+          test -f docs/assets/site.js   || { echo "缺少 docs/assets/site.js"; exit 1; }
+          echo "站点文件齐全："
+          find docs -type f | sort
+
+      - name: 配置 Pages
+        uses: actions/configure-pages@v5
+
+      - name: 上传站点产物
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+  deploy:
+    name: 部署到 Pages
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: 部署
+        id: deployment
+        uses: actions/deploy-pages@v4

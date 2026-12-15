@@ -18,7 +18,9 @@ namespace XuanFengDesk
         readonly TextBlock _heroTitle;
         readonly TextBlock _heroSub;
         FluentButton _btnStart, _btnStop, _btnRestart;
-        TextBlock _statPid, _statMem, _statCpu, _statUp, _statPort;
+        TextBlock _statPid, _statMem, _statCpu, _statUp, _statPort, _statPlayers;
+        ServerStatus _status;
+        DateTime _statusAt = DateTime.MinValue;
         DispatcherTimer _timer;
 
         public DashboardPage(MainWindow win)
@@ -181,12 +183,13 @@ namespace XuanFengDesk
         UIElement BuildStats()
         {
             var g = new Grid();
-            for (int i = 0; i < 5; i++) g.ColumnDefinitions.Add(new ColumnDefinition());
+            for (int i = 0; i < 6; i++) g.ColumnDefinitions.Add(new ColumnDefinition());
             _statPid = StatCell(g, 0, Glyph.Chip, "PID", "—");
             _statCpu = StatCell(g, 1, Glyph.Clock, "CPU", "—");
             _statMem = StatCell(g, 2, Glyph.Home, "内存", "—");
             _statUp = StatCell(g, 3, Glyph.Refresh, "运行时长", "—");
-            _statPort = StatCell(g, 4, Glyph.Globe, "端口", "—");
+            _statPlayers = StatCell(g, 4, Glyph.People, "在线玩家", "—");
+            _statPort = StatCell(g, 5, Glyph.Globe, "端口", "—");
             return g;
         }
 
@@ -209,8 +212,37 @@ namespace XuanFengDesk
         public void Reload()
         {
             _instList.Children.Clear();
+            // 按分组归类；未分组的实例排在最后
+            var groups = new List<string>();
             foreach (var inst in App.Conf.Instances)
-                _instList.Children.Add(InstanceRow(inst));
+            {
+                var g = (inst.Group ?? "").Trim();
+                if (g.Length > 0 && !groups.Contains(g)) groups.Add(g);
+            }
+            groups.Sort(StringComparer.OrdinalIgnoreCase);
+            bool hasUngrouped = App.Conf.Instances.Exists(x => string.IsNullOrWhiteSpace(x.Group));
+            if (hasUngrouped) groups.Add("");   // 空字符串代表未分组
+
+            bool multiGroup = groups.Count > 1;
+            foreach (var gname in groups)
+            {
+                List<InstanceConfig> members = App.Conf.Instances.FindAll(x =>
+                    string.Equals((x.Group ?? "").Trim(), gname, StringComparison.OrdinalIgnoreCase));
+
+                if (multiGroup)
+                {
+                    var head = new Grid { Margin = new Thickness(6, 10, 6, 4) };
+                    var title = Ui.Text(gname.Length == 0 ? "未分组" : gname, 10.5, Theme.TextTertiary, FontWeights.SemiBold);
+                    head.Children.Add(title);
+                    var cnt = Ui.Text(members.Count + " 个", 10, Theme.TextTertiary);
+                    cnt.HorizontalAlignment = HorizontalAlignment.Right;
+                    head.Children.Add(cnt);
+                    _instList.Children.Add(head);
+                }
+
+                foreach (var inst in members)
+                    _instList.Children.Add(InstanceRow(inst));
+            }
 
             if (App.Conf.Instances.Count == 0)
             {
@@ -305,6 +337,20 @@ namespace XuanFengDesk
                 var n = TextPrompt.Ask("重命名实例", "新名称", inst.Name);
                 if (!string.IsNullOrWhiteSpace(n)) { inst.Name = n.Trim(); ConfigStore.Save(App.Conf); _win.RefreshAll(); }
             });
+            add("设置分组", Glyph.Folder, () =>
+            {
+                var g = TextPrompt.Ask("设置分组", "分组名称（留空 = 未分组）", inst.Group ?? "");
+                if (g == null) return;
+                inst.Group = g.Trim();
+                ConfigStore.Save(App.Conf);
+                _win.RefreshAll();
+                _win.Toast(inst.Group.Length == 0 ? "已移出分组" : "已归入分组「" + inst.Group + "」");
+            });
+            add("立即备份", Glyph.Shield, () =>
+            {
+                Scheduler.BackupNow(inst);
+                _win.Toast("已开始后台备份：「" + inst.Name + "」");
+            });
             add("重新扫描", Glyph.Refresh, () => { App.SelectInstance(inst.Id); App.RescanActive(); _win.Toast("已重新扫描"); });
             cm.Items.Add(new Separator());
             add("删除实例（保留文件）", Glyph.Delete, () => DeleteInstance(inst, false));
@@ -375,6 +421,57 @@ namespace XuanFengDesk
             _statCpu.Text = Math.Round(s.CpuTime.TotalSeconds, 1) + " s";
             var up = DateTime.Now - s.StartTime;
             _statUp.Text = string.Format("{0:00}:{1:00}:{2:00}", (int)up.TotalHours, up.Minutes, up.Seconds);
+
+            RefreshPlayers();
+        }
+
+        volatile bool _pinging;
+
+        /// <summary>
+        /// 用 UDP ping 拿在线人数。必须放后台线程：
+        /// 服务端未开时 UDP 要等满超时（1.2s），放 UI 线程会明显卡顿。
+        /// </summary>
+        void RefreshPlayers()
+        {
+            if (_pinging) return;
+            if (_status != null && (DateTime.Now - _statusAt).TotalSeconds < 5)
+            {
+                ApplyPlayersText();
+                return;
+            }
+            var a = App.Active;
+            if (a == null) return;
+            var port = a.Port > 0 ? a.Port : 19132;
+            _pinging = true;
+            System.Threading.ThreadPool.QueueUserWorkItem(_ =>
+            {
+                ServerStatus st = null;
+                try { st = ServerPinger.PingLocal(port); } catch { }
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    _pinging = false;
+                    _status = st;
+                    _statusAt = DateTime.Now;
+                    ApplyPlayersText();
+                }));
+            });
+        }
+
+        void ApplyPlayersText()
+        {
+            if (_statPlayers == null) return;
+            if (_status == null) { _statPlayers.Text = "—"; return; }
+            if (!_status.Online)
+            {
+                _statPlayers.Text = "—";
+                _statPlayers.Foreground = Theme.TextTertiary;
+                _statPlayers.ToolTip = _status.Error;
+                return;
+            }
+            _statPlayers.Text = _status.PlayersText;
+            _statPlayers.Foreground = _status.Players > 0 ? Theme.Success : Theme.TextPrimary;
+            _statPlayers.ToolTip = "MOTD: " + _status.Motd + "\n版本: " + _status.Version
+                + "\n延迟: " + _status.PingText;
         }
 
         // ---------------- 诊断 ----------------

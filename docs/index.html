@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>玄风桌面版 · PocketMine-MP / Nukkit 服务端管理工具</title>
+<meta name="description" content="玄风桌面版是 PocketMine-MP / Nukkit 服务端的 Windows 管理工具。单个 exe，174 KB，不需要 .NET SDK、NuGet 或 WebView2。">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="assets/app.ico">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+
+<!-- 图标字形：线性、1.5 描边，与软件内 Segoe Fluent Icons 的语义对应 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-home" viewBox="0 0 16 16"><path d="M2.5 7.2 8 2.6l5.5 4.6v5.6a.7.7 0 0 1-.7.7H10v-4H6v4H3.2a.7.7 0 0 1-.7-.7z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></symbol>
+    <symbol id="i-console" viewBox="0 0 16 16"><rect x="1.8" y="2.8" width="12.4" height="10.4" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M4.4 6.2 6.6 8l-2.2 1.8M8.2 10h3.4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 16 16"><path d="M1.8 4.4a.8.8 0 0 1 .8-.8h3.1l1.4 1.5h6.3a.8.8 0 0 1 .8.8v6.3a.8.8 0 0 1-.8.8H2.6a.8.8 0 0 1-.8-.8z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></symbol>
+    <symbol id="i-plugin" viewBox="0 0 16 16"><path d="M6 2.2v2.3M10 2.2v2.3M4.4 4.5h7.2v3.6a3.6 3.6 0 0 1-7.2 0zM8 11.7v2.1" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 16 16"><path d="M8 1.9 2.9 3.8v4.1c0 3 2.1 5.2 5.1 6.2 3-1 5.1-3.2 5.1-6.2V3.8z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="m5.8 7.9 1.5 1.5 3-3.1" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.1" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 1.9v1.6M8 12.5v1.6M1.9 8h1.6M12.5 8h1.6M3.7 3.7l1.1 1.1M11.2 11.2l1.1 1.1M3.7 12.3l1.1-1.1M11.2 4.8l1.1-1.1" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></symbol>
+    <symbol id="i-play" viewBox="0 0 16 16"><path d="M5 3.4v9.2l7-4.6z" fill="currentColor"/></symbol>
+    <symbol id="i-restart" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.6-3.7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M13.2 2.4v2.9h-2.9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 16 16"><rect x="4.2" y="4.2" width="7.6" height="7.6" rx="1.2" fill="currentColor"/></symbol>
+    <symbol id="i-chip" viewBox="0 0 16 16"><rect x="4.2" y="4.2" width="7.6" height="7.6" rx="1" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M6.4 2.2v2M9.6 2.2v2M6.4 11.8v2M9.6 11.8v2M2.2 6.4h2M2.2 9.6h2M11.8 6.4h2M11.8 9.6h2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.4" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 4.8V8l2.2 1.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-memory" viewBox="0 0 16 16"><rect x="2.2" y="4.6" width="11.6" height="6.8" rx="1" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M4.8 7.4v1.2M7 7.4v1.2M9.2 7.4v1.2M11.4 7.4v1.2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></symbol>
+    <symbol id="i-people" viewBox="0 0 16 16"><circle cx="6" cy="5.6" r="2.2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M2.2 12.8c0-2 1.7-3.4 3.8-3.4s3.8 1.4 3.8 3.4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><path d="M10.4 3.7a2.1 2.1 0 0 1 0 3.9M11.6 9.7c1.3.4 2.2 1.5 2.2 3.1" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.4" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M2.6 8h10.8M8 2.6c1.6 1.6 2.3 3.4 2.3 5.4S9.6 11.8 8 13.4C6.4 11.8 5.7 10 5.7 8S6.4 4.2 8 2.6z" fill="none" stroke="currentColor" stroke-width="1.3"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 16 16"><path d="M8 2.4 1.9 13.2h12.2z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M8 6.4v3.2M8 11.2v.1" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></symbol>
+    <symbol id="i-download" viewBox="0 0 16 16"><path d="M8 2.4v7.4M4.9 7l3.1 3.1L11.1 7M2.6 12.8h10.8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="m10.2 10.2 3 3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></symbol>
+    <symbol id="i-save" viewBox="0 0 16 16"><path d="M2.6 3.6a1 1 0 0 1 1-1h7.2l2.6 2.6v7.2a1 1 0 0 1-1 1H3.6a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M5.2 2.6v3h4.6v-3M5 12.4V9.6h6v2.8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.8" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 1.6v1.5M8 12.9v1.5M1.6 8h1.5M12.9 8h1.5M3.5 3.5l1 1M11.5 11.5l1 1M3.5 12.5l1-1M11.5 4.5l1-1" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 16 16"><path d="M13 9.6A5.5 5.5 0 0 1 6.4 3a5.5 5.5 0 1 0 6.6 6.6z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 16 16"><rect x="5.4" y="5.4" width="8" height="8" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M10.6 5.4V3.8a1.2 1.2 0 0 0-1.2-1.2H3.8a1.2 1.2 0 0 0-1.2 1.2v5.6a1.2 1.2 0 0 0 1.2 1.2h1.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></symbol>
+    <symbol id="i-ext" viewBox="0 0 16 16"><path d="M9.4 2.6h4v4M13.4 2.6 7.6 8.4M6.6 3.4H3.8a1.2 1.2 0 0 0-1.2 1.2v7.6a1.2 1.2 0 0 0 1.2 1.2h7.6a1.2 1.2 0 0 0 1.2-1.2V9.4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </defs>
+</svg>
+
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="#top">
+      <span class="brand-mark" aria-hidden="true"><svg width="14" height="14"><use href="#i-globe"/></svg></span>
+      <span class="brand-name">玄风桌面版</span>
+      <span class="brand-ver">v1.2.0</span>
+    </a>
+    <nav class="site-nav" aria-label="页面导航">
+      <a href="#diagnose">诊断</a>
+      <a href="#features">功能</a>
+      <a href="#ui">界面</a>
+      <a href="#start">开服</a>
+      <a href="#limits">限制</a>
+    </nav>
+    <div class="head-actions">
+      <button type="button" class="icon-btn" id="themeBtn" aria-label="切换深色或浅色主题">
+        <svg class="ico-moon" width="16" height="16" aria-hidden="true"><use href="#i-moon"/></svg>
+        <svg class="ico-sun" width="16" height="16" aria-hidden="true"><use href="#i-sun"/></svg>
+      </button>
+      <a class="btn btn-primary btn-sm" href="#download">下载</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+
+  <!-- ───────────── 首屏 ───────────── -->
+  <section class="hero" id="top">
+    <div class="wrap">
+      <div class="hero-copy">
+        <p class="eyebrow">Windows 7 SP1 及以上 · .NET Framework 4.x（系统自带）</p>
+        <h1>玄风桌面版</h1>
+        <p class="lead">PocketMine-MP / Nukkit 服务端的 Windows 管理工具。导入开服包目录，点启动。</p>
+        <p class="sub">单个 exe，174 KB。不需要 .NET SDK、NuGet 或 WebView2，配置写在 exe 旁的 <code>data\</code>，整包拷走即可迁移。</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="https://github.com/MCPE-XuanFeng/XuanFengDesk/releases/latest">
+            <svg width="16" height="16" aria-hidden="true"><use href="#i-download"/></svg>
+            下载 XuanFengDesk-Windows.zip
+          </a>
+          <a class="btn btn-ghost" href="https://github.com/MCPE-XuanFeng/XuanFengDesk">
+            源码
+            <svg width="14" height="14" aria-hidden="true"><use href="#i-ext"/></svg>
+          </a>
+        </div>
+        <dl class="specs">
+          <div><dt>体积</dt><dd>174 KB 单文件</dd></div>
+          <div><dt>额外安装</dt><dd>无</dd></div>
+          <div><dt>自测</dt><dd>83 项</dd></div>
+          <div><dt>许可</dt><dd>AGPL-3.0</dd></div>
+        </dl>
+      </div>
+
+      <!-- 软件窗口示意：按 src/ 的真实布局重排（标题栏 44px、左侧导航、Hero 卡片、六格统计） -->
+      <div class="win" role="img" aria-label="玄风桌面版仪表盘界面示意：左侧为导航，右侧显示实例运行状态、六个统计格与运行环境诊断">
+        <div class="win-bar">
+          <span class="win-logo" aria-hidden="true"><svg width="12" height="12"><use href="#i-globe"/></svg></span>
+          <span class="win-title">玄风桌面版</span>
+          <span class="win-sub">Windows · Fluent Edition</span>
+          <span class="win-pill"><i class="dot dot-run"></i>运行中</span>
+          <span class="win-btns" aria-hidden="true">
+            <span class="wb"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M0 5h10" stroke="currentColor" stroke-width="1"/></svg></span>
+            <span class="wb"><svg width="10" height="10" viewBox="0 0 10 10"><rect x="0.5" y="0.5" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1"/></svg></span>
+            <span class="wb wb-close"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10" stroke="currentColor" stroke-width="1"/></svg></span>
+          </span>
+        </div>
+        <div class="win-body">
+          <nav class="win-nav" aria-hidden="true">
+            <span class="nav-item is-on"><svg width="16" height="16"><use href="#i-home"/></svg>仪表盘</span>
+            <span class="nav-item"><svg width="16" height="16"><use href="#i-console"/></svg>控制台</span>
+            <span class="nav-item"><svg width="16" height="16"><use href="#i-folder"/></svg>文件管理</span>
+            <span class="nav-item"><svg width="16" height="16"><use href="#i-plugin"/></svg>插件与配置</span>
+            <span class="nav-item"><svg width="16" height="16"><use href="#i-shield"/></svg>备份与还原</span>
+            <span class="nav-sep"></span>
+            <span class="nav-item"><svg width="16" height="16"><use href="#i-settings"/></svg>设置</span>
+          </nav>
+          <div class="win-content">
+            <div class="win-hero">
+              <div>
+                <p class="wh-title">生存服 · Genisys 1.1dev</p>
+                <p class="wh-sub">PocketMine-MP（PHP 版服务端） · Minecraft v0.14.3 alpha</p>
+              </div>
+              <div class="wh-btns">
+                <span class="fbtn fbtn-primary"><svg width="12" height="12"><use href="#i-play"/></svg>启动</span>
+                <span class="fbtn"><svg width="12" height="12"><use href="#i-restart"/></svg>重启</span>
+                <span class="fbtn"><svg width="12" height="12"><use href="#i-stop"/></svg>停止</span>
+              </div>
+            </div>
+            <div class="win-stats">
+              <div class="stat"><span class="stat-k"><svg width="12" height="12"><use href="#i-chip"/></svg>PID</span><span class="stat-v">4812</span></div>
+              <div class="stat"><span class="stat-k"><svg width="12" height="12"><use href="#i-clock"/></svg>CPU</span><span class="stat-v">12.4%</span></div>
+              <div class="stat"><span class="stat-k"><svg width="12" height="12"><use href="#i-memory"/></svg>内存</span><span class="stat-v">386 MB</span></div>
+              <div class="stat"><span class="stat-k"><svg width="12" height="12"><use href="#i-restart"/></svg>运行时长</span><span class="stat-v">02:41:07</span></div>
+              <div class="stat"><span class="stat-k"><svg width="12" height="12"><use href="#i-people"/></svg>在线玩家</span><span class="stat-v">3 / 20</span></div>
+              <div class="stat"><span class="stat-k"><svg width="12" height="12"><use href="#i-globe"/></svg>端口</span><span class="stat-v">19132</span></div>
+            </div>
+            <div class="win-cols">
+              <div class="wcard">
+                <p class="wcard-h">我的服务器</p>
+                <div class="inst is-sel"><span class="inst-n">生存服 · Genisys 1.1dev</span><span class="inst-s ok">运行中</span></div>
+                <div class="inst"><span class="inst-n">创造服 · 测试</span><span class="inst-s">已停止</span></div>
+                <div class="inst"><span class="inst-n">群组服 · Nukkit</span><span class="inst-s">已停止</span></div>
+              </div>
+              <div class="wcard">
+                <p class="wcard-h"><svg width="13" height="13"><use href="#i-shield"/></svg>运行环境</p>
+                <dl class="kv">
+                  <div><dt>服务端类型</dt><dd>PocketMine-MP（PHP 版服务端）</dd></div>
+                  <div><dt>入口文件</dt><dd>PocketMine-MP.phar</dd></div>
+                  <div><dt>PHP 解释器</dt><dd>bin\php\php.exe</dd></div>
+                  <div><dt>PHP 架构</dt><dd>x86</dd></div>
+                  <div><dt>端口 / 最大人数</dt><dd>19132 / 20</dd></div>
+                  <div><dt>插件 / 世界</dt><dd>15 个插件 · 3 个世界</dd></div>
+                </dl>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────── 诊断 ───────────── -->
+  <section class="band" id="diagnose">
+    <div class="wrap">
+      <div class="split">
+        <div class="split-text">
+          <h2>双击闪退时，它会告诉你缺什么</h2>
+          <p>开服包的 <code>php.exe</code> 起不来，CMD 窗口一闪而过，什么信息都留不下。桌面版在进程 3 秒内异常退出时自动探测解释器，把加载器的退出码翻译成人话写进控制台。</p>
+          <p>判断分两步：先静态读 <code>php.exe</code> 的 PE 导入表，列出声明了但本机不存在的 DLL；再真的把解释器拉起来跑一次，拿到运行期退出码。两边交叉验证，才下结论。</p>
+          <div class="note">
+            <p class="note-h">一条实测得出的经验</p>
+            <p>UCRT apiset 缺失时，Windows 加载器会报 <code>0xC000007B</code>（格式错误），而不是直觉上的 <code>0xC0000135</code>（找不到 DLL）。只看退出码会误判成「位数不符」，所以必须和导入表对照。</p>
+          </div>
+        </div>
+        <div class="split-aside">
+          <div class="wcard wcard-danger">
+            <p class="wcard-h"><svg width="13" height="13"><use href="#i-warn"/></svg>PHP 无法启动：运行库不完整</p>
+            <p class="diag-line"><span class="dim">实测：</span>0xC000007B STATUS_INVALID_IMAGE_FORMAT</p>
+            <p class="diag-line"><span class="dim">静态导入表声明但本机不存在的 DLL（11 个）：</span></p>
+            <p class="diag-mono">api-ms-win-crt-runtime-l1-1-0.dll<br>api-ms-win-crt-stdio-l1-1-0.dll<br>api-ms-win-crt-heap-l1-1-0.dll<br>api-ms-win-crt-locale-l1-1-0.dll</p>
+            <p class="diag-line">这个 PHP 是 x86 版，需要同位数（32 位）的 UCRT + VC++ 运行库。</p>
+            <p class="diag-line"><span class="dim">点「安装运行库」会调用开服包自带的合集安装程序；装完点「重新扫描」复验。</span></p>
+            <div class="wh-btns">
+              <span class="fbtn fbtn-primary"><svg width="12" height="12"><use href="#i-download"/></svg>安装运行库</span>
+              <span class="fbtn"><svg width="12" height="12"><use href="#i-folder"/></svg>打开所在目录</span>
+              <span class="fbtn"><svg width="12" height="12"><use href="#i-restart"/></svg>重新扫描</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────── 功能 ───────────── -->
+  <section class="band band-alt" id="features">
+    <div class="wrap">
+      <h2>功能</h2>
+      <div class="feat">
+        <article class="feat-item">
+          <h3>多实例并行</h3>
+          <p>同时维护多个服务端，每个实例独立持有进程、日志缓冲和扫描结果。控制台按当前选中的实例切换，互不串台。一键启停，崩溃后自动重启，每次启动给 3 次重试额度，用尽即停。</p>
+        </article>
+        <article class="feat-item">
+          <h3>实时控制台</h3>
+          <p>解析 ANSI 256 色，实时显示 stdout / stderr。命令输入支持上下方向键翻历史，带快捷指令。日志按关键字过滤，状态栏显示命中行数，可导出成文件。</p>
+        </article>
+        <article class="feat-item">
+          <h3>依赖诊断</h3>
+          <p>PE 导入表静态分析加运行期退出码探测，定位「双击闪退」。缺 DLL 时给出缺失清单、所需位数，以及安装运行库的入口。</p>
+        </article>
+        <article class="feat-item">
+          <h3>图形化配置</h3>
+          <p><code>server.properties</code> 可视化编辑，插件清单支持启用、禁用和删除。文本编辑器自动识别 GBK / UTF-8，并按原编码写回。</p>
+        </article>
+        <article class="feat-item">
+          <h3>定时备份</h3>
+          <p>按实例设置 1 / 3 / 6 / 12 / 24 小时自动备份，后台线程调度，不阻塞界面。以 <code>LastBackupAt</code> 为基准判断到期，程序关掉几天后重启也能补上，不会遗漏也不会连发。可设保留份数，超出后自动删最早的一份。</p>
+        </article>
+        <article class="feat-item">
+          <h3>在线玩家监控</h3>
+          <p>实现了 MCPE RakNet Unconnected Ping 协议，纯 UDP 无依赖，直接读出 MOTD、在线与最大人数、版本、游戏模式和延迟。探测在后台线程执行，UDP 超时不会卡住界面。</p>
+        </article>
+        <article class="feat-item">
+          <h3>主题热切换</h3>
+          <p>遍历两棵树就地换色，不重建窗口。切换时页面、滚动位置和控制台内容全部保留。深色、浅色两套色板一一对应，另有强调色与亚克力开关。</p>
+        </article>
+        <article class="feat-item">
+          <h3>绿色便携</h3>
+          <p>配置写在 exe 旁的 <code>data\</code>，不写 <code>%APPDATA%</code>。整包拷到另一台机器或 U 盘即可继续用。</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────── 界面 ───────────── -->
+  <section class="band" id="ui">
+    <div class="wrap">
+      <h2>界面</h2>
+      <p class="band-lead">六个页面，按 WinUI 3 Fluent 2 的规范自绘。控件全部在 <code>src/Controls.cs</code> 里实现，不依赖任何 UI 库。</p>
+
+      <div class="ui-split">
+        <div class="ui-list">
+          <div class="ui-row">
+            <span class="ui-ico" aria-hidden="true"><svg width="18" height="18"><use href="#i-home"/></svg></span>
+            <div><h3>仪表盘</h3><p>实例列表、启停控制、PID / CPU / 内存 / 运行时长、在线玩家，以及运行环境诊断卡片。</p></div>
+          </div>
+          <div class="ui-row">
+            <span class="ui-ico" aria-hidden="true"><svg width="18" height="18"><use href="#i-console"/></svg></span>
+            <div><h3>控制台</h3><p>实时 stdout / stderr、命令输入、快捷指令、关键字过滤、导出日志。</p></div>
+          </div>
+          <div class="ui-row">
+            <span class="ui-ico" aria-hidden="true"><svg width="18" height="18"><use href="#i-folder"/></svg></span>
+            <div><h3>文件管理</h3><p>目录浏览、双击编辑、新建、重命名、删除。编辑器自动识别 GBK / UTF-8。</p></div>
+          </div>
+          <div class="ui-row">
+            <span class="ui-ico" aria-hidden="true"><svg width="18" height="18"><use href="#i-plugin"/></svg></span>
+            <div><h3>插件与配置</h3><p>插件清单的启用、禁用、删除，<code>server.properties</code> 图形化编辑。</p></div>
+          </div>
+          <div class="ui-row">
+            <span class="ui-ico" aria-hidden="true"><svg width="18" height="18"><use href="#i-shield"/></svg></span>
+            <div><h3>备份与还原</h3><p>一键打包实例，可选是否含服务端内核和世界存档。还原前检测运行状态并提醒停服。</p></div>
+          </div>
+          <div class="ui-row">
+            <span class="ui-ico" aria-hidden="true"><svg width="18" height="18"><use href="#i-settings"/></svg></span>
+            <div><h3>设置</h3><p>深浅主题、强调色、亚克力、实例级参数、ANSI 开关、定时备份。</p></div>
+          </div>
+        </div>
+
+        <div class="win win-console" role="img" aria-label="控制台界面示意：上方为实时日志，下方为命令输入框、搜索框与导出日志按钮">
+          <div class="win-bar">
+            <span class="win-logo" aria-hidden="true"><svg width="12" height="12"><use href="#i-globe"/></svg></span>
+            <span class="win-title">玄风桌面版</span>
+            <span class="win-sub">Windows · Fluent Edition</span>
+            <span class="win-pill"><i class="dot dot-run"></i>运行中</span>
+            <span class="win-btns" aria-hidden="true">
+              <span class="wb"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M0 5h10" stroke="currentColor" stroke-width="1"/></svg></span>
+              <span class="wb"><svg width="10" height="10" viewBox="0 0 10 10"><rect x="0.5" y="0.5" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1"/></svg></span>
+              <span class="wb wb-close"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10" stroke="currentColor" stroke-width="1"/></svg></span>
+            </span>
+          </div>
+          <div class="win-body win-body-solo">
+            <div class="con-head">
+              <span class="con-title">服务器控制台</span>
+              <span class="con-badge">实时 stdout / stderr</span>
+              <span class="con-tools">
+                <span class="con-search"><svg width="12" height="12"><use href="#i-search"/></svg>过滤日志</span>
+                <span class="fbtn fbtn-xs"><svg width="11" height="11"><use href="#i-save"/></svg>导出日志</span>
+              </span>
+            </div>
+            <div class="con-log">
+              <p><span class="ts">[12:04:31]</span> <span class="lv-info">INFO</span> 正在启动 Minecraft 服务端，端口 19132</p>
+              <p><span class="ts">[12:04:31]</span> <span class="lv-info">INFO</span> 服务端内核 Genisys 1.1dev，API 2.0.0</p>
+              <p><span class="ts">[12:04:32]</span> <span class="lv-info">INFO</span> 已加载 15 个插件</p>
+              <p><span class="ts">[12:04:32]</span> <span class="lv-warn">WARN</span> 插件 SimpleAuth 未提供依赖声明</p>
+              <p><span class="ts">[12:04:33]</span> <span class="lv-info">INFO</span> 启动完成，用时 1.84 秒。输入 help 查看指令</p>
+              <p><span class="ts">[12:06:07]</span> <span class="lv-info">INFO</span> 玩家 Steve 加入了游戏</p>
+              <p class="is-hit"><span class="ts">[12:06:52]</span> <span class="lv-info">INFO</span> 玩家 Alex 加入了游戏</p>
+            </div>
+            <div class="con-input">
+              <span class="con-prompt">&gt;</span>
+              <span class="con-caret">输入指令，↑↓ 翻历史</span>
+              <span class="con-quick">help · list · save-all · stop</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────── 开服 ───────────── -->
+  <section class="band band-alt" id="start">
+    <div class="wrap">
+      <h2>三步开服</h2>
+      <ol class="steps">
+        <li>
+          <span class="step-n">1</span>
+          <div>
+            <h3>解压，双击 exe</h3>
+            <p>从 Releases 下载 <code>XuanFengDesk-Windows.zip</code>，解压后运行 <code>XuanFengDesk.exe</code>。不需要安装 .NET SDK、NuGet 或 WebView2。</p>
+          </div>
+        </li>
+        <li>
+          <span class="step-n">2</span>
+          <div>
+            <h3>导入开服包目录</h3>
+            <p>左侧「我的服务器」点 ＋，选「导入开服包目录」，选中含 <code>PocketMine-MP.phar</code> 的文件夹。程序逐级探测 phar、源码入口和 jar，识别服务端类型与 PHP 解释器。</p>
+          </div>
+        </li>
+        <li>
+          <span class="step-n">3</span>
+          <div>
+            <h3>点启动</h3>
+            <p>界面自动跳到控制台。想直接指定目录，也可以走命令行：</p>
+            <div class="cmd">
+              <code id="cmdLine">XuanFengDesk.exe "D:\0.14.x开服包重制版\PocketMine"</code>
+              <button type="button" class="copy-btn" data-copy="#cmdLine" aria-label="复制命令">
+                <svg width="14" height="14" aria-hidden="true"><use href="#i-copy"/></svg>
+                <span class="copy-txt">复制</span>
+              </button>
+            </div>
+          </div>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- ───────────── 实测 ───────────── -->
+  <section class="band" id="tested">
+    <div class="wrap">
+      <h2>实测记录：0.14.x 开服包</h2>
+      <p class="band-lead">测试包为 <code>0.14.x开服包重制版</code>（Genisys 1.1dev，Minecraft v0.14.3 alpha，protocol 70，PHP 7.0）。识别结果全部正确。</p>
+      <div class="split">
+        <div class="wcard">
+          <p class="wcard-h">识别结果</p>
+          <dl class="kv">
+            <div><dt>服务端类型</dt><dd>pocketmine</dd></div>
+            <div><dt>入口文件</dt><dd>PocketMine-MP.phar</dd></div>
+            <div><dt>PHP 解释器</dt><dd>bin\php\php.exe（x86）</dd></div>
+            <div><dt>插件</dt><dd>15 个</dd></div>
+            <div><dt>端口</dt><dd>19132</dd></div>
+          </dl>
+          <p class="diag-mono">phar manifest：name=Genisys, version=1.1dev,<br>api=2.0.0, minecraft=v0.14.3 alpha, protocol=70</p>
+        </div>
+        <div class="wcard">
+          <p class="wcard-h">同一台机器上查出的两个问题</p>
+          <p class="diag-line"><span class="dim">1.</span> <code>php.exe</code> 导入表声明 15 个依赖，其中 11 个 <code>api-ms-win-crt-*.dll</code> 在测试机上不存在。这正是原版「运行服务器.cmd」双击闪退的根因。</p>
+          <p class="diag-line"><span class="dim">2.</span> 开服包 <code>bin\php\</code> 下混着 7 个 x64 DLL（<code>glib-2.dll</code>、<code>libpq.dll</code>、<code>php7apache2_4.dll</code> 等），而 <code>php.exe</code> 是 x86。它们不在启动路径上，不影响启动，但启用 <code>enchant</code> 或 <code>pgsql</code> 扩展就会出错。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────── 自测 ───────────── -->
+  <section class="band band-alt" id="selftest">
+    <div class="wrap">
+      <div class="split">
+        <div class="split-text">
+          <h2>83 项自测</h2>
+          <p>程序内置无界面自测，结论写入 <code>data\selftest.log</code>，退出码即失败项数。传开服包目录时会测真实识别链路；没有样本时相关检查标记为 SKIP，不算失败。</p>
+          <div class="cmd">
+            <code id="cmdTest">XuanFengDesk.exe --selftest "D:\0.14.x开服包重制版\PocketMine"</code>
+            <button type="button" class="copy-btn" data-copy="#cmdTest" aria-label="复制自测命令">
+              <svg width="14" height="14" aria-hidden="true"><use href="#i-copy"/></svg>
+              <span class="copy-txt">复制</span>
+            </button>
+          </div>
+          <p class="hint">加 <code>--run</code> 进入端到端模式：真实启动、采样、发命令、停止。</p>
+        </div>
+        <div class="split-aside">
+          <div class="wcard">
+            <p class="wcard-h">自测抓出并已修复的缺陷</p>
+            <div class="table-scroll">
+              <table class="tbl">
+                <thead><tr><th scope="col">缺陷</th><th scope="col">后果</th></tr></thead>
+                <tbody>
+                  <tr><td><code>MiniJson</code> 对截断 JSON 的 <code>Substring</code> 越界</td><td>配置损坏时启动崩溃</td></tr>
+                  <tr><td><code>ServerLayout.Kind</code> 默认值写死 <code>pocketmine</code></td><td>空目录被误判，错误提示永不触发</td></tr>
+                  <tr><td>UCRT apiset 被错列入系统 DLL 白名单</td><td>依赖齐全的假阳性，掩盖真实故障</td></tr>
+                  <tr><td>配置目录硬编码 <code>%APPDATA%</code></td><td>受限环境启动即崩</td></tr>
+                  <tr><td><code>FluentNavItem</code> 同一控件加入两个父容器</td><td><code>InvalidOperationException</code></td></tr>
+                  <tr><td>无界面模式下 <code>Win.Dispatcher</code> 为 null</td><td>空引用</td></tr>
+                  <tr><td>日志全部追加进同一个 <code>Paragraph</code></td><td>按行过滤完全失效</td></tr>
+                  <tr><td>主题切换只遍历可视树</td><td>无渲染环境下换肤完全失效</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────── 限制 ───────────── -->
+  <section class="band" id="limits">
+    <div class="wrap">
+      <h2>已知限制</h2>
+      <ul class="limits">
+        <li>
+          <h3>仅 Windows</h3>
+          <p>WPF 实现。真 Mica 材质需要 Windows 11 22000 及以上，Windows 10 会回退为亚克力近似。</p>
+        </li>
+        <li>
+          <h3>没有 FRP 内网穿透页</h3>
+          <p>上游 Android 版有这个页面，桌面端没有实现，因为桌面场景通常用不上。</p>
+        </li>
+        <li>
+          <h3>图形化编辑只覆盖 server.properties</h3>
+          <p><code>pocketmine.yml</code> 仅只读展示。</p>
+        </li>
+        <li>
+          <h3>不做 PHP 扩展自动下载</h3>
+          <p>Android 端用的是专用构建，Windows 侧应使用官方的 PHP for Windows。</p>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ───────────── 下载 ───────────── -->
+  <section class="band band-alt" id="download">
+    <div class="wrap">
+      <div class="dl-card">
+        <div>
+          <h2>下载</h2>
+          <p>当前版本 1.2.0，发布于 2026-12-15。解压后直接运行 <code>XuanFengDesk.exe</code>。</p>
+          <p class="hint">Windows 7 SP1 及以上。系统自带的 .NET Framework 4.x 就够了。</p>
+        </div>
+        <div class="dl-actions">
+          <a class="btn btn-primary btn-lg" href="https://github.com/MCPE-XuanFeng/XuanFengDesk/releases/latest">
+            <svg width="16" height="16" aria-hidden="true"><use href="#i-download"/></svg>
+            下载 v1.2.0
+          </a>
+          <a class="btn btn-ghost" href="https://github.com/MCPE-XuanFeng/XuanFengDesk/releases">全部版本</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-col">
+      <p class="foot-title">玄风桌面版 · XuanFeng Desk</p>
+      <p class="foot-note">XuanFeng 的 Windows 桌面重制版。上游是 Android 上基于 Material Design 3 的服务端管理工具，本项目用 C# / WPF 重写，界面按 Fluent Design 重新设计。</p>
+    </div>
+    <div class="foot-col">
+      <p class="foot-title">致谢</p>
+      <ul class="foot-links">
+        <li><a href="https://github.com/MCPE-XuanFeng/XuanFeng">MCPE-XuanFeng/XuanFeng</a><span>上游项目</span></li>
+        <li><a href="https://github.com/BlueLightJapan/BlueLightAPP">BlueLight-PMMP</a><span>上游的上游</span></li>
+        <li><a href="https://github.com/pmmp/PocketMine-MP">PocketMine-MP</a><span>服务端内核</span></li>
+      </ul>
+    </div>
+    <div class="foot-col">
+      <p class="foot-title">许可</p>
+      <p class="foot-note">GNU AGPL-3.0。本项目是自由软件，可以再分发和修改，但衍生作品需以相同许可发布。</p>
+      <p class="foot-links-inline">
+        <a href="https://github.com/MCPE-XuanFeng/XuanFengDesk">GitHub</a>
+        <a href="https://github.com/MCPE-XuanFeng/XuanFengDesk/issues">问题反馈</a>
+      </p>
+    </div>
+  </div>
+</footer>
+
+<script src="assets/site.js"></script>
+</body>
+</html>

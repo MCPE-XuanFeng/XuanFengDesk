@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Threading;
 
 namespace XuanFengDesk
 {
@@ -31,6 +32,7 @@ namespace XuanFengDesk
         ConsolePage _console;
         FilesPage _files;
         PluginsPage _plugins;
+        BackupPage _backup;
         SettingsPage _settings;
 
         public MainWindow()
@@ -141,6 +143,7 @@ namespace XuanFengDesk
             AddNav(_navItems, "console", Glyph.Console, "控制台");
             AddNav(_navItems, "files", Glyph.Folder, "文件管理");
             AddNav(_navItems, "plugins", Glyph.Plugin, "插件与配置");
+            AddNav(_navItems, "backup", Glyph.Shield, "备份与还原");
             navStack.Children.Add(_navItems);
 
             var h2 = Ui.Text("系统", 11, Theme.TextTertiary, FontWeights.SemiBold);
@@ -151,7 +154,7 @@ namespace XuanFengDesk
             navStack.Children.Add(navItems2);
 
             // 底部版本信息
-            var ver = Ui.Text("v1.0.0 · .NET / WPF", 10.5, Theme.TextTertiary);
+            var ver = Ui.Text("v" + Theme.AppVersion + " · .NET / WPF", 10.5, Theme.TextTertiary);
             ver.Margin = new Thickness(18, 0, 0, 0);
             ver.VerticalAlignment = VerticalAlignment.Bottom;
             var navRoot = new Grid();
@@ -189,6 +192,23 @@ namespace XuanFengDesk
         {
             var b = _root.Children.Count > 0 ? _root.Children[0] as Border : null;
             if (b != null) b.CornerRadius = new CornerRadius(r);
+        }
+
+        /// <summary>
+        /// 主题切换时刷新壳层自身的材质底与导航背板。
+        /// 其余控件由 ThemeSwitcher 遍历可视树统一处理。
+        /// </summary>
+        public void RefreshBackdrop()
+        {
+            var b = _root.Children.Count > 0 ? _root.Children[0] as Border : null;
+            if (b != null)
+            {
+                b.Background = Theme.MicaBackground();
+                b.BorderBrush = new SolidColorBrush(Color.FromArgb(60, 255, 255, 255));
+            }
+            if (_navPane != null)
+                _navPane.Background = new SolidColorBrush(Color.FromArgb(20, 255, 255, 255));
+            if (_statusPill != null || _statusText != null) RefreshAll();
         }
 
         void ToggleMax()
@@ -240,6 +260,11 @@ namespace XuanFengDesk
                     _plugins.Reload();
                     _host.Content = _plugins;
                     break;
+                case "backup":
+                    if (_backup == null) _backup = new BackupPage(this);
+                    _backup.Reload();
+                    _host.Content = _backup;
+                    break;
                 case "settings":
                     if (_settings == null) _settings = new SettingsPage(this);
                     _settings.Reload();
@@ -258,11 +283,25 @@ namespace XuanFengDesk
         public void RefreshAll()
         {
             var inst = App.Active;
-            var running = App.Runtime != null && App.Runtime.Running;
-            _statusPill.Background = running ? Theme.Success : (inst == null ? Theme.TextTertiary : Theme.Warning);
-            _statusText.Text = running ? ("运行中 · " + (inst != null ? inst.Name : "")) : (inst == null ? "未选择实例" : "已停止 · " + inst.Name);
+            int running = App.RunningCount;
+            bool activeRunning = inst != null && App.IsRunning(inst.Id);
+            _statusPill.Background = activeRunning ? Theme.Success : (running > 0 ? Theme.Warning : (inst == null ? Theme.TextTertiary : Theme.Warning));
+            if (running > 0)
+                _statusText.Text = running + " 个运行中" + (activeRunning ? " · 当前：" + inst.Name : "");
+            else
+                _statusText.Text = inst == null ? "未选择实例" : "已停止 · " + inst.Name;
             if (_dashboard != null) _dashboard.Reload();
+            if (_console != null) _console.SyncInstance();
             Title = inst == null ? "玄风桌面版 XuanFeng Desk" : inst.Name + " — 玄风桌面版";
+        }
+
+        /// <summary>在状态胶囊位置临时显示一条提示（搜索命中数等）。</summary>
+        public void ShowStatusHint(string text)
+        {
+            _statusText.Text = text;
+            var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2.5) };
+            t.Tick += (s, e) => { t.Stop(); RefreshAll(); };
+            t.Start();
         }
 
         public void Toast(string text, bool ok = true)

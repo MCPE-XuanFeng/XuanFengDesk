@@ -11,6 +11,10 @@ namespace XuanFengDesk
     /// </summary>
     public static class Theme
     {
+        /// <summary>应用版本（唯一来源，界面各处统一引用）。</summary>
+        public const string AppVersion = "1.2.0";
+        public const string AppName = "玄风桌面版";
+
         public static bool IsDark = true;
         public static Color Accent = Color.FromRgb(0x4C, 0x8B, 0xF5);
 

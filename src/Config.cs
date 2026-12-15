@@ -24,6 +24,12 @@ namespace XuanFengDesk
         public int Port = 19132;
         public int TotalRuns = 0;
         public string LastRunAt = "";
+        public string Group = "";                // 实例分组（空 = 未分组）
+        public int AutoBackupHours = 0;          // 0 = 关闭；否则每 N 小时自动备份一次
+        public int KeepBackups = 10;             // 每组实例保留的备份份数
+        public bool BackupIncludeWorlds = true;  // 定时备份是否包含世界存档
+        public string LastBackupAt = "";
+        public string Tags = "";                 // 逗号分隔的标签
     }
 
     /// <summary>应用级设置。</summary>
@@ -365,7 +371,9 @@ namespace XuanFengDesk
                     "phpPath", i.PhpPath, "javaPath", i.JavaPath, "autoRestart", i.AutoRestart,
                     "launchArgs", i.LaunchArgs, "javaArgs", i.JavaArgs, "createdAt", i.CreatedAt,
                     "note", i.Note, "motd", i.Motd, "port", i.Port, "totalRuns", i.TotalRuns,
-                    "lastRunAt", i.LastRunAt));
+                    "lastRunAt", i.LastRunAt, "group", i.Group, "tags", i.Tags,
+                    "autoBackupHours", i.AutoBackupHours, "keepBackups", i.KeepBackups,
+                    "backupIncludeWorlds", i.BackupIncludeWorlds, "lastBackupAt", i.LastBackupAt));
             }
             return MiniJson.Write(MiniJson.Obj(
                 "dark", c.Dark, "accent", c.Accent, "acrylic", c.Acrylic, "ansiConsole", c.AnsiConsole,
@@ -416,7 +424,13 @@ namespace XuanFengDesk
                         Motd = MiniJson.Str(d, "motd", ""),
                         Port = MiniJson.Int(d, "port", 19132),
                         TotalRuns = MiniJson.Int(d, "totalRuns", 0),
-                        LastRunAt = MiniJson.Str(d, "lastRunAt", "")
+                        LastRunAt = MiniJson.Str(d, "lastRunAt", ""),
+                        Group = MiniJson.Str(d, "group", ""),
+                        Tags = MiniJson.Str(d, "tags", ""),
+                        AutoBackupHours = MiniJson.Int(d, "autoBackupHours", 0),
+                        KeepBackups = MiniJson.Int(d, "keepBackups", 10),
+                        BackupIncludeWorlds = MiniJson.Bool(d, "backupIncludeWorlds", true),
+                        LastBackupAt = MiniJson.Str(d, "lastBackupAt", "")
                     });
                 }
             }

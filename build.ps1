@@ -109,7 +109,9 @@ $references = @(
     @{ Name = 'PresentationFramework'; Gac = 'GAC_MSIL' },
     @{ Name = 'PresentationCore';      Gac = 'GAC_32'   },   # WPF 核心在 GAC_32
     @{ Name = 'WindowsBase';           Gac = 'GAC_MSIL' },
-    @{ Name = 'System.Xaml';           Gac = 'GAC_MSIL' }
+    @{ Name = 'System.Xaml';           Gac = 'GAC_MSIL' },
+    @{ Name = 'System.IO.Compression'; Gac = 'GAC_MSIL' },   # ZipArchive / ZipFile（备份功能）
+    @{ Name = 'System.IO.Compression.FileSystem'; Gac = 'GAC_MSIL' }
 )
 
 $refPaths = @()

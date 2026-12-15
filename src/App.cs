@@ -13,20 +13,101 @@ namespace XuanFengDesk
     {
         public static AppConfig Conf;
         public static InstanceConfig Active;
-        public static ServerLayout Layout;
-        public static ServerRuntime Runtime;
         public static MainWindow Win;
+
+        /// <summary>
+        /// 运行中的实例表：实例 Id → 运行时。
+        /// v1.0 用单个 Runtime 字段，导致同一时刻只能跑一个服务端；
+        /// 改为字典后支持多实例并行，且日志按实例分流。
+        /// </summary>
+        static readonly Dictionary<string, ServerRuntime> _runtimes = new Dictionary<string, ServerRuntime>(StringComparer.OrdinalIgnoreCase);
+        static readonly Dictionary<string, ServerLayout> _layouts = new Dictionary<string, ServerLayout>(StringComparer.OrdinalIgnoreCase);
+        static readonly object _rtGate = new object();
+
+        /// <summary>当前选中实例的运行时（兼容 v1.0 调用点）。</summary>
+        public static ServerRuntime Runtime
+        {
+            get
+            {
+                lock (_rtGate)
+                {
+                    if (Active == null) return null;
+                    ServerRuntime rt;
+                    return _runtimes.TryGetValue(Active.Id, out rt) ? rt : null;
+                }
+            }
+        }
+
+        /// <summary>当前选中实例的扫描结果（兼容 v1.0 调用点）。</summary>
+        public static ServerLayout Layout
+        {
+            get
+            {
+                lock (_rtGate)
+                {
+                    if (Active == null) return null;
+                    ServerLayout l;
+                    return _layouts.TryGetValue(Active.Id, out l) ? l : null;
+                }
+            }
+        }
+
+        public static void SetLayout(string id, ServerLayout layout)
+        {
+            if (id == null) return;
+            lock (_rtGate) _layouts[id] = layout;
+        }
+
+        public static ServerRuntime GetRuntime(string id)
+        {
+            if (id == null) return null;
+            lock (_rtGate)
+            {
+                ServerRuntime rt;
+                return _runtimes.TryGetValue(id, out rt) ? rt : null;
+            }
+        }
+
+        public static bool IsRunning(string id)
+        {
+            var rt = GetRuntime(id);
+            return rt != null && rt.Running;
+        }
+
+        public static int RunningCount
+        {
+            get
+            {
+                lock (_rtGate)
+                {
+                    int n = 0;
+                    foreach (var kv in _runtimes) { try { if (kv.Value.Running) n++; } catch { } }
+                    return n;
+                }
+            }
+        }
+
+        public static List<string> RunningIds()
+        {
+            var list = new List<string>();
+            lock (_rtGate)
+            {
+                foreach (var kv in _runtimes) { try { if (kv.Value.Running) list.Add(kv.Key); } catch { } }
+            }
+            return list;
+        }
 
         public static event Action InstanceChanged;
         public static event Action<string, string> ServerOutput;   // (instanceId, line)
 
-        static readonly List<string> _log = new List<string>(20000);
+        // 按实例分流的日志缓冲
+        static readonly Dictionary<string, List<string>> _logs = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
         static readonly object _logGate = new object();
 
         [STAThread]
         public static void Main(string[] args)
         {
-            if (args.Length > 0 && args[0] == "--selftest")
+            if (args.Length > 0 && (args[0] == "--selftest" || args[0] == "--selftest-json"))
             {
                 Environment.ExitCode = SelfTest.Run(args);
                 return;
@@ -63,7 +144,23 @@ namespace XuanFengDesk
                 SelectInstance(last.Id);
             }
 
+            // 启动后台调度器（定时备份）；无启用项时也会常驻，只是不做事
+            bool anyAutoBackup = Conf.Instances.Exists(x => x.AutoBackupHours > 0);
+            Scheduler.BackupCompleted += (name, path, err) =>
+            {
+                if (Win == null) return;
+                Win.Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (path != null) Win.Toast("已自动备份「" + name + "」");
+                    else Win.Toast("自动备份「" + name + "」失败：" + err, false);
+                }));
+            };
+            if (anyAutoBackup) Scheduler.Start();
+
             app.Run(Win);
+
+            // 退出时停掉后台线程，避免进程残留
+            Scheduler.Stop();
         }
 
         public static Color ParseColor(string hex, Color def)
@@ -144,7 +241,9 @@ namespace XuanFengDesk
 
         public static void RemoveInstance(InstanceConfig inst, bool deleteFiles)
         {
-            if (Active != null && Active.Id == inst.Id) StopInstance(true);
+            StopInstance(inst.Id, true);
+            lock (_rtGate) { _runtimes.Remove(inst.Id); _layouts.Remove(inst.Id); }
+            lock (_logGate) _logs.Remove(inst.Id);
             Conf.Instances.Remove(inst);
             if (string.Equals(Conf.LastInstance, inst.Id, StringComparison.OrdinalIgnoreCase)) Conf.LastInstance = "";
             ConfigStore.Save(Conf);
@@ -152,7 +251,7 @@ namespace XuanFengDesk
             {
                 try { if (Directory.Exists(inst.Dir)) Directory.Delete(inst.Dir, true); } catch { }
             }
-            if (Active != null && Active.Id == inst.Id) { Active = null; Layout = null; }
+            if (Active != null && Active.Id == inst.Id) Active = null;
             var h = InstanceChanged; if (h != null) h();
         }
 
@@ -160,22 +259,31 @@ namespace XuanFengDesk
         {
             var inst = Conf.Instances.Find(x => x.Id == id);
             if (inst == null) return;
-            if (Active != null && Active.Id != id) StopInstance(true);
+            // 注意：v1.0 在这里会停掉其它实例，多实例并行后不再这么做
             Active = inst;
             Conf.LastInstance = id;
             ConfigStore.Save(Conf);
-            Layout = ServerScanner.Scan(inst.Dir);
+            var layout = ServerScanner.Scan(inst.Dir);
+            SetLayout(inst.Id, layout);
             // 回填自动识别结果
-            if (string.IsNullOrEmpty(inst.Entry) && Layout.EntryFound) inst.Entry = Layout.Entry;
-            if (string.IsNullOrEmpty(inst.PhpPath) && Layout.PhpExe != null) inst.PhpPath = Layout.PhpExe;
-            if (string.IsNullOrEmpty(inst.JavaPath) && Layout.JavaExe != null) inst.JavaPath = Layout.JavaExe;
+            if (string.IsNullOrEmpty(inst.Entry) && layout.EntryFound) inst.Entry = layout.Entry;
+            if (string.IsNullOrEmpty(inst.PhpPath) && layout.PhpExe != null) inst.PhpPath = layout.PhpExe;
+            if (string.IsNullOrEmpty(inst.JavaPath) && layout.JavaExe != null) inst.JavaPath = layout.JavaExe;
             var h = InstanceChanged; if (h != null) h();
         }
 
         public static void RescanActive()
         {
             if (Active == null) return;
-            Layout = ServerScanner.Scan(Active.Dir);
+            SetLayout(Active.Id, ServerScanner.Scan(Active.Dir));
+            var h = InstanceChanged; if (h != null) h();
+        }
+
+        public static void Rescan(string id)
+        {
+            var inst = Conf.Instances.Find(x => x.Id == id);
+            if (inst == null) return;
+            SetLayout(id, ServerScanner.Scan(inst.Dir));
             var h = InstanceChanged; if (h != null) h();
         }
 
@@ -184,94 +292,125 @@ namespace XuanFengDesk
         /// 直接对解释器做一次探测，把真实退出码翻译成人话写进控制台——
         /// 这正是原版 CMD 脚本“双击闪退、毫无提示”的痛点。
         /// </summary>
-        public static void DiagnoseFlashExit(int code, string interpreter)
+        public static void DiagnoseFlashExit(string instId, int code, string interpreter)
         {
             if (string.IsNullOrEmpty(interpreter) || !File.Exists(interpreter)) return;
-            AppendLog("── 闪退诊断 ──");
+            AppendLog(instId, "── 闪退诊断 ──");
             var probe = PeInspector.ProbeLaunch(interpreter, Path.GetDirectoryName(interpreter));
-            AppendLog("解释器探测：" + probe);
-            if (Layout != null && Layout.PhpDiag != null && Layout.PhpDiag.Missing.Count > 0)
+            AppendLog(instId, "解释器探测：" + probe);
+            ServerLayout layout;
+            lock (_rtGate) _layouts.TryGetValue(instId ?? "", out layout);
+            if (layout != null && layout.PhpDiag != null && layout.PhpDiag.Missing.Count > 0)
             {
-                AppendLog("导入表缺失 " + Layout.PhpDiag.Missing.Count + " 项，例如：");
-                for (int i = 0; i < Layout.PhpDiag.Missing.Count && i < 3; i++)
-                    AppendLog("   · " + Layout.PhpDiag.Missing[i].Module);
-                AppendLog("修复：仪表盘 → 运行环境卡片 →「安装运行库」，装完点「重新扫描」。");
+                AppendLog(instId, "导入表缺失 " + layout.PhpDiag.Missing.Count + " 项，例如：");
+                for (int i = 0; i < layout.PhpDiag.Missing.Count && i < 3; i++)
+                    AppendLog(instId, "   · " + layout.PhpDiag.Missing[i].Module);
+                AppendLog(instId, "修复：仪表盘 → 运行环境卡片 →「安装运行库」，装完点「重新扫描」。");
             }
             else
             {
-                AppendLog("未发现静态依赖缺口；请检查 php.ini 的 extension 配置与扩展位数是否匹配。");
+                AppendLog(instId, "未发现静态依赖缺口；请检查 php.ini 的 extension 配置与扩展位数是否匹配。");
             }
         }
 
         // ---------------- 运行控制 ----------------
+        static int _restartBudget = 3;
+
+        /// <summary>启动当前选中实例。</summary>
         public static bool StartInstance(out string error)
         {
-            error = null;
             if (Active == null) { error = "未选择实例"; return false; }
-            if (Runtime != null && Runtime.Running) { error = "该实例已在运行"; return false; }
-            Layout = ServerScanner.Scan(Active.Dir);
+            return StartInstance(Active.Id, out error);
+        }
 
-            var rt = new ServerRuntime { InstanceId = Active.Id };
+        /// <summary>启动指定实例（多实例并行：每个实例独立持有一个 ServerRuntime）。</summary>
+        public static bool StartInstance(string id, out string error)
+        {
+            error = null;
+            var inst = Conf.Instances.Find(x => x.Id == id);
+            if (inst == null) { error = "实例不存在"; return false; }
+            if (IsRunning(id)) { error = "该实例已在运行"; return false; }
+
+            var layout = ServerScanner.Scan(inst.Dir);
+            SetLayout(id, layout);
+
+            var rt = new ServerRuntime { InstanceId = id };
+            var instId = id;
             rt.OutputLine += line =>
             {
-                AppendLog(line);
-                var h = ServerOutput; if (h != null) h(Active != null ? Active.Id : "", line);
+                AppendLog(instId, line);
+                var h = ServerOutput; if (h != null) h(instId, line);
             };
             rt.Exited += code =>
             {
                 var uptime = DateTime.Now - rt.StartedAt;
-                AppendLog("── 进程已退出，代码 " + code + " " + (code == 0 ? "(正常)" : "(异常)") + " ──");
+                AppendLog(instId, "── 进程已退出，代码 " + code + " " + (code == 0 ? "(正常)" : "(异常)") + " ──");
                 // 启动不足 3 秒且非正常退出 → 加载器层失败，自动给出可执行诊断
                 if (code != 0 && uptime.TotalSeconds < 3)
                 {
-                    var interp = Layout != null ? (Layout.Kind == "nukkit" ? Layout.JavaExe : Layout.PhpExe) : null;
-                    DiagnoseFlashExit(code, interp);
+                    var interp = layout.Kind == "nukkit" ? layout.JavaExe : layout.PhpExe;
+                    DiagnoseFlashExit(instId, code, interp);
                 }
-                var ar = Active;
-                if (ar != null) { ar.LastRunAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"); ar.TotalRuns++; ConfigStore.Save(Conf); }
-                var del = 0;
+                inst.LastRunAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+                inst.TotalRuns++;
+                ConfigStore.Save(Conf);
+                lock (_rtGate) _runtimes.Remove(instId);
+
                 if (Win != null)
                 {
                     Win.Dispatcher.BeginInvoke(new Action(() =>
                     {
                         Win.RefreshAll();
-                        if (ar != null && ar.AutoRestart == 1 && code != 0 && del++ < 3)
+                        if (inst.AutoRestart == 1 && code != 0 && _restartBudget > 0)
                         {
-                            Win.Toast("实例异常退出，正在自动重启…", false);
-                            string e2; System.Threading.Thread.Sleep(2500);
-                            StartInstance(out e2);
+                            _restartBudget--;
+                            Win.Toast("「" + inst.Name + "」异常退出，正在自动重启（剩余 " + _restartBudget + " 次）…", false);
+                            System.Threading.Thread.Sleep(2500);
+                            string e2; StartInstance(instId, out e2);
                         }
                     }));
                 }
                 else
                 {
-                    AppendLog("（无界面模式）进程退出码 " + code);
+                    AppendLog(instId, "（无界面模式）进程退出码 " + code);
                 }
             };
-            Runtime = rt;
-            if (!rt.Start(Active, Layout, out error))
+
+            lock (_rtGate) _runtimes[id] = rt;
+            if (!rt.Start(inst, layout, out error))
             {
-                AppendLog("启动失败：" + error);
-                Runtime = null;
+                AppendLog(id, "启动失败：" + error);
+                lock (_rtGate) _runtimes.Remove(id);
                 return false;
             }
-            AppendLog("══ 启动实例 " + Active.Name + " ══");
-            AppendLog("解释器：" + (Layout.Kind == "nukkit" ? Layout.JavaExe : Layout.PhpExe));
-            AppendLog("入口：" + Layout.EntryFull);
-            if (Layout.PhpDiag != null && Layout.PhpDiag.Missing.Count > 0)
+            AppendLog(id, "══ 启动实例 " + inst.Name + " ══");
+            AppendLog(id, "解释器：" + (layout.Kind == "nukkit" ? layout.JavaExe : layout.PhpExe));
+            AppendLog(id, "入口：" + layout.EntryFull);
+            if (layout.PhpDiag != null && layout.PhpDiag.Missing.Count > 0)
             {
-                AppendLog("⚠ 依赖预检：PHP 缺失 " + Layout.PhpDiag.Missing.Count + " 个 DLL（"
-                    + Layout.PhpDiag.Missing[0].Module + " 等）。若进程立刻退出，请先装运行库。");
+                AppendLog(id, "⚠ 依赖预检：PHP 缺失 " + layout.PhpDiag.Missing.Count + " 个 DLL（"
+                    + layout.PhpDiag.Missing[0].Module + " 等）。若进程立刻退出，请先装运行库。");
             }
             var hh = InstanceChanged; if (hh != null) hh();
             return true;
         }
 
+        /// <summary>停止当前选中实例。</summary>
         public static void StopInstance(bool force = false)
         {
-            if (Runtime == null) return;
-            var rt = Runtime;
-            Runtime = null;
+            if (Active == null) return;
+            StopInstance(Active.Id, force);
+        }
+
+        /// <summary>停止指定实例。</summary>
+        public static void StopInstance(string id, bool force = false)
+        {
+            ServerRuntime rt;
+            lock (_rtGate)
+            {
+                if (!_runtimes.TryGetValue(id ?? "", out rt)) return;
+                _runtimes.Remove(id);
+            }
             try
             {
                 if (force) rt.KillTree();
@@ -281,32 +420,78 @@ namespace XuanFengDesk
             var h = InstanceChanged; if (h != null) h();
         }
 
+        public static void StopAll(bool force)
+        {
+            foreach (var id in RunningIds()) StopInstance(id, force);
+        }
+
+        /// <summary>向当前选中实例发送命令。</summary>
         public static void SendCommand(string cmd)
         {
-            if (Runtime == null || !Runtime.Running) { AppendLog("实例未运行，命令未发送：" + cmd); return; }
-            AppendLog("» " + cmd);
-            Runtime.Send(cmd);
+            if (Active == null) { AppendLog(null, "未选择实例，命令未发送：" + cmd); return; }
+            SendCommand(Active.Id, cmd);
+        }
+
+        public static void SendCommand(string id, string cmd)
+        {
+            var rt = GetRuntime(id);
+            if (rt == null || !rt.Running)
+            {
+                AppendLog(id, "实例未运行，命令未发送：" + cmd);
+                return;
+            }
+            AppendLog(id, "» " + cmd);
+            rt.Send(cmd);
         }
 
         // ---------------- 日志 ----------------
+        static List<string> LogBucket(string id)
+        {
+            var key = id ?? "__global__";
+            List<string> list;
+            if (!_logs.TryGetValue(key, out list))
+            {
+                list = new List<string>(4096);
+                _logs[key] = list;
+            }
+            return list;
+        }
+
         public static void AppendLog(string line)
+        {
+            if (Active != null) AppendLog(Active.Id, line);
+            else AppendLog(null, line);
+        }
+
+        public static void AppendLog(string id, string line)
         {
             lock (_logGate)
             {
-                _log.Add(line);
+                var list = LogBucket(id);
+                list.Add(line);
                 int cap = Conf != null && Conf.LogBufferLines > 0 ? Conf.LogBufferLines : 20000;
-                if (_log.Count > cap) _log.RemoveRange(0, _log.Count - cap);
+                if (list.Count > cap) list.RemoveRange(0, list.Count - cap);
             }
         }
 
         public static string[] SnapshotLog()
         {
-            lock (_logGate) return _log.ToArray();
+            return SnapshotLog(Active != null ? Active.Id : null);
+        }
+
+        public static string[] SnapshotLog(string id)
+        {
+            lock (_logGate) return LogBucket(id).ToArray();
         }
 
         public static void ClearLog()
         {
-            lock (_logGate) _log.Clear();
+            ClearLog(Active != null ? Active.Id : null);
+        }
+
+        public static void ClearLog(string id)
+        {
+            lock (_logGate) LogBucket(id).Clear();
         }
     }
 }

@@ -411,6 +411,51 @@ namespace XuanFengDesk
 
         public string LastError { get { return _errBuf.ToString(); } }
 
+        /// <summary>
+        /// 直接以给定可执行文件与参数启动，不走 PocketMine/Nukkit 的固定拼装。
+        /// 两个用途：
+        ///   1) 自测里验证多实例并行（不依赖 PHP 运行库是否可用）；
+        ///   2) 「高级」里的自定义启动命令——用户想用特定 java 或包装脚本时可直接指定。
+        /// </summary>
+        public bool StartRaw(string exe, string arguments, string workDir, out string error)
+        {
+            error = null;
+            if (Running) { error = "已在运行"; return false; }
+            if (string.IsNullOrEmpty(exe) || !File.Exists(exe)) { error = "可执行文件不存在：" + exe; return false; }
+
+            var psi = new ProcessStartInfo(exe)
+            {
+                Arguments = arguments ?? "",
+                WorkingDirectory = string.IsNullOrEmpty(workDir) || !Directory.Exists(workDir)
+                    ? (Path.GetDirectoryName(exe) ?? ".") : workDir,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                RedirectStandardInput = true,
+                CreateNoWindow = true,
+                StandardOutputEncoding = Encoding.UTF8,
+                StandardErrorEncoding = Encoding.UTF8
+            };
+            try
+            {
+                Proc = new Process { StartInfo = psi, EnableRaisingEvents = true };
+                Proc.OutputDataReceived += (s, e) => { if (e.Data != null) Emit(e.Data); };
+                Proc.ErrorDataReceived += (s, e) => { if (e.Data != null) { _errBuf.AppendLine(e.Data); Emit(e.Data, true); } };
+                Proc.Exited += (s, e) =>
+                {
+                    int code = -1;
+                    try { code = Proc.ExitCode; } catch { }
+                    var h = Exited; if (h != null) h(code);
+                };
+                if (!Proc.Start()) { error = "进程未能启动"; return false; }
+                Proc.BeginOutputReadLine();
+                Proc.BeginErrorReadLine();
+                StartedAt = DateTime.Now;
+                return true;
+            }
+            catch (Exception ex) { error = ex.Message; return false; }
+        }
+
         public void Send(string cmd)
         {
             if (!Running) return;

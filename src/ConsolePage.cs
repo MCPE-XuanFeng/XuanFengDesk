@@ -53,6 +53,8 @@ namespace XuanFengDesk
             };
             var dp = (Paragraph)_box.Document.Blocks.FirstBlock;
             if (dp != null) { dp.Margin = new Thickness(0); dp.LineHeight = 17; }
+            // RichTextBox 默认带一个空段落，清掉以免干扰行数统计与过滤
+            _box.Document.Blocks.Clear();
             _scroll = (ScrollViewer)_box.Template.FindName("PART_ContentHost", _box);
             Child = _box;
             _box.Loaded += (s, e) => { };
@@ -61,15 +63,15 @@ namespace XuanFengDesk
         public void Clear()
         {
             _box.Document.Blocks.Clear();
-            var p = new Paragraph { Margin = new Thickness(0), LineHeight = 17 };
-            _box.Document.Blocks.Add(p);
             _lines = 0;
         }
 
         Paragraph Para()
         {
-            var p = _box.Document.Blocks.LastBlock as Paragraph;
-            if (p == null) { p = new Paragraph { Margin = new Thickness(0), LineHeight = 17 }; _box.Document.Blocks.Add(p); }
+            // 每行独立成段：按行过滤（搜索）才能生效。
+            // v1.0 是把所有行追加进同一个 Paragraph，虽然渲染更省但无法逐行折叠。
+            var p = new Paragraph { Margin = new Thickness(0), LineHeight = 17 };
+            _box.Document.Blocks.Add(p);
             return p;
         }
 
@@ -108,14 +110,17 @@ namespace XuanFengDesk
 
             if (_lines > MaxLines)
             {
-                // 砍掉最早一半，避免文档无限增长拖慢渲染
+                // 砍掉最早一半，避免文档无限增长拖慢渲染（现在一段一行，按段落数裁剪即可）
                 var blocks = _box.Document.Blocks;
                 int keep = MaxLines / 2;
                 var all = new List<Block>();
                 foreach (var b in blocks) all.Add(b);
                 int remove = all.Count - keep;
-                for (int i = 0; i < remove && i < all.Count; i++) blocks.Remove(all[i]);
-                _lines = keep;
+                if (remove > 0)
+                {
+                    for (int i = 0; i < remove && i < all.Count; i++) blocks.Remove(all[i]);
+                    _lines = blocks.Count;
+                }
             }
 
             if (AutoScroll)
@@ -178,6 +183,55 @@ namespace XuanFengDesk
             var r = new TextRange(_box.Document.ContentStart, _box.Document.ContentEnd);
             return r.Text;
         }
+
+        /// <summary>
+        /// 按关键字过滤：命中行保持原样，未命中行折叠。
+        /// WPF 的 Paragraph 没有 Visibility / Opacity，FontSize 也不允许 0，
+        /// 因此用「极小字号 + 极小行高」实现折叠，恢复时写回正常值。
+        /// </summary>
+        public int ApplyFilter(string keyword)
+        {
+            bool empty = string.IsNullOrWhiteSpace(keyword);
+            var lower = empty ? null : keyword.Trim().ToLowerInvariant();
+            int hit = 0;
+
+            foreach (var block in _box.Document.Blocks)
+            {
+                var p = block as Paragraph;
+                if (p == null) continue;
+                string text = new TextRange(p.ContentStart, p.ContentEnd).Text ?? "";
+                bool match = empty || text.ToLowerInvariant().Contains(lower);
+                if (match)
+                {
+                    hit++;
+                    p.FontSize = NormalFontSize;
+                    p.LineHeight = NormalLineHeight;
+                }
+                else
+                {
+                    p.FontSize = 0.2;
+                    p.LineHeight = 0.2;
+                }
+            }
+            return hit;
+        }
+
+        /// <summary>把所有段落恢复正常显示。</summary>
+        public void ClearFilter()
+        {
+            foreach (var block in _box.Document.Blocks)
+            {
+                var p = block as Paragraph;
+                if (p == null) continue;
+                p.FontSize = NormalFontSize;
+                p.LineHeight = NormalLineHeight;
+            }
+        }
+
+        const double NormalFontSize = 12.2;
+        const double NormalLineHeight = 17;
+
+        public int LineCount { get { return _box.Document.Blocks.Count; } }
     }
 
     /// <summary>控制台页：日志 + 命令输入 + 快捷指令。</summary>
@@ -187,8 +241,22 @@ namespace XuanFengDesk
         readonly ConsoleView _view = new ConsoleView();
         readonly TextBox _input;
         readonly Border _promptWrap;
+        readonly TextBox _search;
         readonly List<string> _hist = new List<string>();
         int _histIdx = -1;
+        string _lastInstanceId;
+
+        void ApplySearch()
+        {
+            var kw = _search.Text;
+            if (string.IsNullOrWhiteSpace(kw))
+            {
+                _view.ClearFilter();
+                return;
+            }
+            int hit = _view.ApplyFilter(kw);
+            _win.ShowStatusHint("过滤「" + kw.Trim() + "」· 命中 " + hit + " 行");
+        }
 
         public ConsolePage(MainWindow win)
         {
@@ -222,7 +290,31 @@ namespace XuanFengDesk
             tools.Children.Add(wrapLbl);
             tools.Children.Add(wrapSwitch);
 
-            var btnClear = new FluentButton("清屏", Glyph.Delete, false, true) { Margin = new Thickness(12, 0, 6, 0), Height = 30 };
+            // 搜索框
+            var searchWrap = new Border
+            {
+                Background = Theme.ControlFill, BorderBrush = Theme.Stroke, BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(6), Padding = new Thickness(8, 0, 8, 0),
+                Margin = new Thickness(14, 0, 6, 0), Height = 30, Width = 170
+            };
+            var sg = new Grid();
+            sg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(18) });
+            sg.ColumnDefinitions.Add(new ColumnDefinition());
+            var sic = Ui.Icon(Glyph.Search, 12, Theme.TextTertiary);
+            Grid.SetColumn(sic, 0); sg.Children.Add(sic);
+            _search = new TextBox
+            {
+                FontSize = 12, Foreground = Theme.TextPrimary, Background = Brushes.Transparent,
+                BorderThickness = new Thickness(0), CaretBrush = Theme.TextSecondary,
+                VerticalContentAlignment = VerticalAlignment.Center, FontFamily = Theme.FontFamily
+            };
+            _search.TextChanged += (s, e) => ApplySearch();
+            _search.KeyDown += (s, e) => { if (e.Key == Key.Escape) { _search.Clear(); } };
+            Grid.SetColumn(_search, 1); sg.Children.Add(_search);
+            searchWrap.Child = sg;
+            tools.Children.Add(searchWrap);
+
+            var btnClear = new FluentButton("清屏", Glyph.Delete, false, true) { Margin = new Thickness(2, 0, 6, 0), Height = 30 };
             btnClear.Click += (s, e) => { _view.Clear(); App.ClearLog(); };
             tools.Children.Add(btnClear);
             var btnSave = new FluentButton("导出日志", Glyph.Save, false, true) { Height = 30 };
@@ -294,8 +386,26 @@ namespace XuanFengDesk
         void OnOutput(string id, string line)
         {
             if (!Dispatcher.CheckAccess()) { Dispatcher.BeginInvoke(new Action(() => OnOutput(id, line))); return; }
-            bool system = line.StartsWith("══") || line.StartsWith("解释器：") || line.StartsWith("入口：") || line.StartsWith("──") || line.StartsWith("启动失败");
+            // 多实例并行后，只显示当前选中实例的输出
+            var cur = App.Active != null ? App.Active.Id : null;
+            if (!string.Equals(id, cur, StringComparison.OrdinalIgnoreCase)) return;
+            bool system = line.StartsWith("══") || line.StartsWith("解释器：") || line.StartsWith("入口：") || line.StartsWith("──") || line.StartsWith("启动失败") || line.StartsWith("⚠");
             _view.Append(line, system);
+        }
+
+        /// <summary>切换实例时，重新灌入该实例自己的日志缓冲。</summary>
+        public void SyncInstance()
+        {
+            var cur = App.Active != null ? App.Active.Id : null;
+            if (string.Equals(cur, _lastInstanceId, StringComparison.OrdinalIgnoreCase)) return;
+            _lastInstanceId = cur;
+            _view.Clear();
+            foreach (var l in App.SnapshotLog(cur))
+            {
+                bool system = l.StartsWith("══") || l.StartsWith("解释器：") || l.StartsWith("入口：") || l.StartsWith("──") || l.StartsWith("启动失败") || l.StartsWith("⚠");
+                _view.Append(l, system);
+            }
+            if (_search != null && !string.IsNullOrWhiteSpace(_search.Text)) ApplySearch();
         }
 
         void InputKeyDown(object sender, KeyEventArgs e)
