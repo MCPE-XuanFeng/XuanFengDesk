@@ -82,7 +82,7 @@ jobs:
           Write-Host ("源码包   : {0:N0} KB" -f ((Get-Item $src).Length / 1KB))
 
       - name: 创建 Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
           name: 玄风桌面版 ${{ steps.ver.outputs.tag }}
